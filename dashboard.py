@@ -3,6 +3,7 @@ import pandas as pd
 import streamlit as st
 
 import student_database as database
+from ETEnum_pan import PERFORMANCE_ORDER, performance_categories, show_analysis
 
 FILTERS = {
     "Gender": "Gender",
@@ -11,7 +12,6 @@ FILTERS = {
     "Motivation_Level": "Motivation level",
 }
 LEVEL_ORDER = ["Low", "Medium", "High"]
-PERFORMANCE_ORDER = ["Needs Improvement", "Good", "Excellent"]
 
 
 def show_chart(figure):
@@ -88,13 +88,13 @@ def manage_students():
 
 st.set_page_config(page_title="Student Performance", layout="wide")
 database.initialize_database()
-page = st.sidebar.radio("Page", ["Dashboard", "Student records"])
+page = st.sidebar.radio("Page", ["Dashboard", "Student records", "Numerical analysis"])
 if page == "Student records":
     st.title("Student records")
     manage_students()
     st.stop()
 
-st.title("Student Performance Dashboard")
+st.title("Student Performance Dashboard" if page == "Dashboard" else "Student Performance Analysis")
 records = database.read_students()
 
 st.sidebar.header("Filter student records")
@@ -115,6 +115,10 @@ if filtered.empty:
     st.info("No students match these filters. Clear or change a filter to see results.")
     st.stop()
 
+if page == "Numerical analysis":
+    show_analysis(filtered)
+    st.stop()
+
 score, attendance, study_hours = st.columns(3)
 score.metric("Average exam score", f"{filtered['Exam_Score'].mean():.2f}")
 attendance.metric("Average attendance", f"{filtered['Attendance'].mean():.2f}%")
@@ -133,12 +137,7 @@ with left:
 
 with right:
     st.subheader("Performance categories")
-    categories = pd.cut(
-        filtered["Exam_Score"],
-        bins=[float("-inf"), 60, 80, float("inf")],
-        labels=PERFORMANCE_ORDER,
-        right=False,
-    ).value_counts(sort=False)
+    categories = performance_categories(filtered["Exam_Score"]).value_counts(sort=False)
     categories = categories[categories.gt(0)]
     palette = dict(zip(PERFORMANCE_ORDER, ["#E6A04B", "#336B87", "#44876A"]))
     fig, ax = plt.subplots(figsize=(6, 3.5))
